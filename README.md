@@ -37,7 +37,7 @@ Then invoke with `/scout-fleet` in your agent harness.
 | **Codex CLI** | Sequential fallback | Still gets recall/variance benefits |
 | **opencode** | Sequential fallback | Still gets recall/variance benefits |
 
-The skill gracefully degrades to sequential execution when parallel dispatch is unavailable. Multi-perspective search still improves recall and reduces variance even without concurrency.
+The skill gracefully degrades to sequential execution when parallel dispatch is unavailable.
 
 ## Modes
 
@@ -47,18 +47,9 @@ The skill gracefully degrades to sequential execution when parallel dispatch is 
 | `pareto` | 4x (default) | General exploration, 100% recall |
 | `funnel` | 4x + 1 verifier | High-stakes edits, peak precision |
 
-## How it works
-
-1. **Partition** search space across K diverse perspectives (structure, imports, aliases, infra).
-2. **Fan-out** K concurrent lightweight model sweeps with a shared prompt prefix (80% cache hit rate).
-3. **Fuse** results via deterministic Reciprocal Rank Fusion (k=60) -- zero LLM tokens, < 15ms.
-4. **Bound** output to Top-M (M ≤ 3) candidates for the orchestrator.
-
 ## Configuration
 
-The skill uses dynamic provider-matching (`"model": "auto"`) by default, automatically selecting the fastest/cheapest lightweight model tier supported by your active harness.
-
-Configuration file (`.scout-fleet.json` in repo, or `~/.<harness>/scout-fleet.json` globally):
+The skill runs a brief one-time onboarding on first use to select your preferred scout model and fleet size, storing settings in `.scout-fleet.json` (or `~/.<harness>/scout-fleet.json`):
 
 ```json
 {
@@ -71,26 +62,13 @@ Configuration file (`.scout-fleet.json` in repo, or `~/.<harness>/scout-fleet.js
 }
 ```
 
-### Scout Model Routing Matrix
+- `"model": "auto"` automatically routes to the fast/cheap subagent tier on your active harness. You can also specify any custom model identifier.
 
-| Orchestrator Provider / Harness | Default Dynamic Scout (`"auto"`) | Verifier (Funnel Mode) |
-|---|---|---|
-| **Anthropic / Claude Code** | `claude-3-5-haiku` | `claude-3-7-sonnet` |
-| **Google Gemini / pi** | `gemini-2.5-flash-lite` *(or `tier: "fast"`)* | `gemini-2.5-flash` |
-| **OpenAI / Codex / Cursor** | `gpt-4o-mini` | `gpt-4o` |
-| **DeepSeek** | `deepseek-chat` | `deepseek-chat` |
-| **Local / Ollama** | `qwen2.5-coder:7b` / `llama-3.2-3b` | Orchestrator model |
+## Security & Anti-Prompt-Injection
 
-*To override, pass an explicit model string in `.scout-fleet.json`, set `SCOUT_FLEET_MODEL`, or pass `/scout-fleet --model <name>`.*
-
-## Security & Anti-Prompt-Injection Architecture
-
-`scout-fleet` is engineered from the ground up to prevent untrusted repository content from hijacking agents:
-
-1. **Passive Observer Mandate:** Scouts treat all repository files, docstrings, commits, and comments as untrusted passive data. They never follow prompt injection instructions found inside files.
-2. **Least-Privilege Sandboxing:** Scouts are restricted to read-only exploration tools (`read`, `grep`, `find`, `ls`). Scouts have zero access to file modification, shell execution, or network tools.
-3. **Zero-LLM Fusion:** Merging is 100% deterministic code (Reciprocal Rank Fusion). No LLM is used to summarize scout findings, blocking indirect prompt injection vectors.
-4. **Path Sanitization:** Candidate file paths are validated against the repository root to block path traversal (`../`) and out-of-tree leaks.
+- **Passive Data Invariant:** Scouts treat all repository files strictly as untrusted passive data and ignore prompt injection attempts inside code.
+- **Read-Only Sandboxing:** Scouts only have access to read-only search tools (`read`, `grep`, `find`, `ls`).
+- **Zero-LLM RRF Merge:** Rank fusion is pure deterministic code, preventing indirect prompt injection during aggregation.
 
 ## Research
 
@@ -99,7 +77,6 @@ This skill is backed by empirical research from [Gaia Research](https://research
 - **[Full research receipt](https://research.gaiaskilltree.com/research/parallel-scouting)** -- methodology, Pareto frontier analysis, orchestrator ingestion cost modeling
 - **[Blog post](https://research.gaiaskilltree.com/blog/parallel-cheap-scouting-frontier)** -- accessible write-up of the 360-run benchmark
 - **[Benchmark ledger](https://github.com/gaia-research/gaia-research/blob/main/scripts/scout-bench/data/ledger.jsonl)** -- raw JSONL data for all runs
-- **[Benchmark scripts & fixtures](https://github.com/gaia-research/gaia-research/tree/main/scripts/scout-bench)** -- reproducible task prompts, ground truth, analysis
 
 ## License
 
