@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: "If you use skill-scout-fleet in a paper, engineering blog post, or agent architecture comparison, cite it as follows."
+title: "scout-fleet: parallel cheap-scout fan-out with zero-token RRF deduplication"
+abstract: >-
+  skill-scout-fleet replaces a single mid-tier codebase scout with K
+  concurrent lightweight model instances, each assigned a distinct search
+  perspective. Results are fused via deterministic Reciprocal Rank Fusion
+  (k=60) with zero LLM token overhead. Benchmarked across 360 runs on 9
+  tasks, K=4 parallel ultra-cheap scouts achieve 100% recall (surpassing a
+  single mid-tier scout at 98.9%), reduce quality variance by 4.4x, and
+  cut orchestrator reading costs by 72.4%. Ships as an agent skill
+  (SKILL.md) installable via npx skills add.
+type: software
+license: MIT
+repository-code: "https://github.com/gaia-research/skill-scout-fleet"
+url: "https://research.gaiaskilltree.com/research/parallel-scouting"
+keywords:
+  - scout-fleet
+  - parallel-scouting
+  - reciprocal-rank-fusion
+  - rrf
+  - agent-skill
+  - codebase-localization
+  - multi-agent
+  - fan-out
+  - cheap-scouts
+  - claude-code
+  - cursor
+  - windsurf
+  - pi-coding-agent
+  - codex
+  - developer-tools
+authors:
+  - name: "Gaia Research"
+    website: "https://research.gaiaskilltree.com"
