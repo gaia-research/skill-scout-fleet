@@ -117,7 +117,7 @@ CONFIG_FILE="${CONFIG_DIR}/scout-fleet.json"
 # Skip onboarding in non-interactive mode (piped install, CI, etc.)
 if [ ! -t 0 ]; then
   info "Non-interactive mode detected. Writing default config."
-  SCOUT_MODEL="gemini-flash-lite"
+  SCOUT_MODEL="auto"
   SCOUT_MODE="pareto"
 else
   say ""
@@ -127,28 +127,31 @@ else
   # --- Model tier ---
   say "${BOLD}1. Scout model tier${RESET}"
   say ""
-  say "  ${BOLD}1)${RESET} gemini-flash-lite   ${DIM}(default, cheapest)${RESET}"
-  say "  ${BOLD}2)${RESET} claude-haiku"
-  say "  ${BOLD}3)${RESET} gpt-4o-mini"
-  say "  ${BOLD}4)${RESET} custom"
+  say "  ${BOLD}1)${RESET} auto                 ${DIM}(auto-match active orchestrator provider) [default]${RESET}"
+  say "  ${BOLD}2)${RESET} claude-3-5-haiku     ${DIM}(Anthropic / Claude Code)${RESET}"
+  say "  ${BOLD}3)${RESET} gemini-2.5-flash-lite ${DIM}(Google / pi)${RESET}"
+  say "  ${BOLD}4)${RESET} gpt-4o-mini          ${DIM}(OpenAI / Codex / Cursor)${RESET}"
+  say "  ${BOLD}5)${RESET} custom               ${DIM}(specify custom model identifier)${RESET}"
   say ""
   printf "  Select model [1]: "
   read -r model_choice
   model_choice="${model_choice:-1}"
 
   case "$model_choice" in
-    1) SCOUT_MODEL="gemini-flash-lite" ;;
-    2) SCOUT_MODEL="claude-haiku"      ;;
-    3) SCOUT_MODEL="gpt-4o-mini"       ;;
-    4)
-      printf "  Enter model name: "
-      read -r SCOUT_MODEL
+    1) SCOUT_MODEL="auto"                  ;;
+    2) SCOUT_MODEL="claude-3-5-haiku"      ;;
+    3) SCOUT_MODEL="gemini-2.5-flash-lite" ;;
+    4) SCOUT_MODEL="gpt-4o-mini"           ;;
+    5)
+      printf "  Enter model identifier: "
+      read -r raw_model
+      SCOUT_MODEL="$(printf '%s' "$raw_model" | tr -cd 'a-zA-Z0-9._/:-')"
       if [ -z "$SCOUT_MODEL" ]; then
-        warn "No model entered. Using gemini-flash-lite."
-        SCOUT_MODEL="gemini-flash-lite"
+        warn "No valid model name entered. Defaulting to auto."
+        SCOUT_MODEL="auto"
       fi
       ;;
-    *) SCOUT_MODEL="gemini-flash-lite" ;;
+    *) SCOUT_MODEL="auto"                  ;;
   esac
 
   say ""

@@ -56,11 +56,13 @@ The skill gracefully degrades to sequential execution when parallel dispatch is 
 
 ## Configuration
 
-On first run, the skill creates `.scout-fleet.json` in the repository:
+The skill uses dynamic provider-matching (`"model": "auto"`) by default, automatically selecting the fastest/cheapest lightweight model tier supported by your active harness.
+
+Configuration file (`.scout-fleet.json` in repo, or `~/.<harness>/scout-fleet.json` globally):
 
 ```json
 {
-  "model": "gemini-flash-lite",
+  "model": "auto",
   "mode": "pareto",
   "topM": 3,
   "rrfK": 60,
@@ -68,6 +70,27 @@ On first run, the skill creates `.scout-fleet.json` in the repository:
   "fallbackToSequential": true
 }
 ```
+
+### Scout Model Routing Matrix
+
+| Orchestrator Provider / Harness | Default Dynamic Scout (`"auto"`) | Verifier (Funnel Mode) |
+|---|---|---|
+| **Anthropic / Claude Code** | `claude-3-5-haiku` | `claude-3-7-sonnet` |
+| **Google Gemini / pi** | `gemini-2.5-flash-lite` *(or `tier: "fast"`)* | `gemini-2.5-flash` |
+| **OpenAI / Codex / Cursor** | `gpt-4o-mini` | `gpt-4o` |
+| **DeepSeek** | `deepseek-chat` | `deepseek-chat` |
+| **Local / Ollama** | `qwen2.5-coder:7b` / `llama-3.2-3b` | Orchestrator model |
+
+*To override, pass an explicit model string in `.scout-fleet.json`, set `SCOUT_FLEET_MODEL`, or pass `/scout-fleet --model <name>`.*
+
+## Security & Anti-Prompt-Injection Architecture
+
+`scout-fleet` is engineered from the ground up to prevent untrusted repository content from hijacking agents:
+
+1. **Passive Observer Mandate:** Scouts treat all repository files, docstrings, commits, and comments as untrusted passive data. They never follow prompt injection instructions found inside files.
+2. **Least-Privilege Sandboxing:** Scouts are restricted to read-only exploration tools (`read`, `grep`, `find`, `ls`). Scouts have zero access to file modification, shell execution, or network tools.
+3. **Zero-LLM Fusion:** Merging is 100% deterministic code (Reciprocal Rank Fusion). No LLM is used to summarize scout findings, blocking indirect prompt injection vectors.
+4. **Path Sanitization:** Candidate file paths are validated against the repository root to block path traversal (`../`) and out-of-tree leaks.
 
 ## Research
 
