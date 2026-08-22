@@ -41,27 +41,18 @@ Do not error out or skip scouting. Sequential fallback is always valid.
 
 ---
 
-## Onboarding & First-Time Setup
+## Configuration
 
-When `scout-fleet` is first invoked, briefly confirm the user's preferred configuration:
+The installer (`install.sh`) runs an interactive onboarding that writes a config file:
 
-```
-Scout Fleet (by Gaia Research)
-Configuring for this repository:
+- **pi:** `~/.pi/scout-fleet.json`
+- **Claude Code:** `~/.claude/scout-fleet.json`
+- **Codex:** `~/.codex/scout-fleet.json`
+- **Other / project-local:** `.scout-fleet.json` in the current directory
 
-1. Scout model tier:
-   - Google: gemini-flash-lite (default, cheapest)
-   - Anthropic: claude-haiku
-   - OpenAI: gpt-luna / gpt-mini
-   - Custom route
+If no config file is found at runtime, default to **4x Pareto with `gemini-flash-lite`**.
 
-2. Default fleet size:
-   - 2x Quick (small repos, fast checks)
-   - 4x Pareto (recommended - 100% recall, best cost/quality)
-   - 4x+1 Funnel (peak precision for high-stakes edits)
-```
-
-Store the selection in `.scout-fleet.json` at the repository root (or `.pi/scout-fleet.json` for pi, `.claude/scout-fleet.json` for Claude Code). If no config exists and the user doesn't respond, default to **4x Pareto with the cheapest available model**.
+To reconfigure, re-run the installer or edit the JSON directly.
 
 ### Config schema
 
@@ -75,6 +66,14 @@ Store the selection in `.scout-fleet.json` at the repository root (or `.pi/scout
   "fallbackToSequential": true
 }
 ```
+
+### Config lookup order
+
+When the skill is invoked, search for the config file in this order:
+1. `.scout-fleet.json` in the repository root
+2. Harness-specific location (`~/.pi/scout-fleet.json`, `~/.claude/scout-fleet.json`, etc.)
+3. `~/.agents/scout-fleet.json`
+4. Fall back to defaults (`gemini-flash-lite`, `pareto`)
 
 ---
 
@@ -136,6 +135,40 @@ Focus your search on: {scope_description}
 | 2 | "Import and dependency graph" | "Follow import chains, find consumers and producers, trace type definitions" |
 | 3 | "Naming aliases and synonyms" | "Search for alternative names, abbreviations, legacy terms, domain-specific aliases" |
 | 4 | "Infrastructure and tests" | "CI configs, build scripts, test files, fixture data, environment configs" |
+
+---
+
+## Dispatch
+
+When dispatching scouts, read the `model` field from the config file and pass it to each scout subagent. The exact mechanism depends on the harness:
+
+| Harness | How to apply `config.model` |
+|---|---|
+| **pi** | Pass `model` in the `agent()` options: `agent(prompt, { model: config.model })` |
+| **Claude Code** | Use the `--model` flag on the subagent `Task` |
+| **Cursor** | Select the model in the background agent picker |
+| **Sequential fallback** | Not applicable (scouts run in the orchestrator's own context) |
+
+### Funnel mode verifier
+
+In `funnel` mode, the Tier 2 verifier should use a **mid-tier model** (e.g. `gemini-2.5-flash`, `claude-sonnet`, `gpt-4o`), not the scout model. The verifier reads actual file content and needs stronger reasoning. If the config does not specify a `verifierModel`, use the orchestrator's own model.
+
+### Example (pi)
+
+```js
+// Read config
+const config = JSON.parse(fs.readFileSync('.scout-fleet.json', 'utf8'));
+
+// Dispatch 4 scouts in parallel, each using the configured model
+const results = await parallel(
+  perspectives.map((p, i) => () =>
+    agent(sharedPrefix + p.suffix, {
+      model: config.model,
+      label: `scout-${i + 1}-${p.name}`,
+    })
+  )
+);
+```
 
 ---
 

@@ -100,14 +100,105 @@ fi
 
 ok "Installed to ${BOLD}${INSTALL_DIR}${RESET}"
 
+# ---------------------------------------------------------------------------
+# Onboarding — interactive scout configuration
+# ---------------------------------------------------------------------------
+
+# Determine where to write the config based on the skills dir that was chosen
+case "$TARGET_DIR" in
+  */.pi/*)       CONFIG_DIR="$HOME/.pi"       ;;
+  */.claude/*)   CONFIG_DIR="$HOME/.claude"   ;;
+  */.codex/*)    CONFIG_DIR="$HOME/.codex"    ;;
+  */.hermes/*)   CONFIG_DIR="${HERMES_ROOT}"  ;;
+  *)             CONFIG_DIR="."               ;;
+esac
+CONFIG_FILE="${CONFIG_DIR}/scout-fleet.json"
+
+# Skip onboarding in non-interactive mode (piped install, CI, etc.)
+if [ ! -t 0 ]; then
+  info "Non-interactive mode detected. Writing default config."
+  SCOUT_MODEL="gemini-flash-lite"
+  SCOUT_MODE="pareto"
+else
+  say ""
+  say "${BOLD}Scout Fleet Configuration${RESET}  ${DIM}(by Gaia Research)${RESET}"
+  say ""
+
+  # --- Model tier ---
+  say "${BOLD}1. Scout model tier${RESET}"
+  say ""
+  say "  ${BOLD}1)${RESET} gemini-flash-lite   ${DIM}(default, cheapest)${RESET}"
+  say "  ${BOLD}2)${RESET} claude-haiku"
+  say "  ${BOLD}3)${RESET} gpt-4o-mini"
+  say "  ${BOLD}4)${RESET} custom"
+  say ""
+  printf "  Select model [1]: "
+  read -r model_choice
+  model_choice="${model_choice:-1}"
+
+  case "$model_choice" in
+    1) SCOUT_MODEL="gemini-flash-lite" ;;
+    2) SCOUT_MODEL="claude-haiku"      ;;
+    3) SCOUT_MODEL="gpt-4o-mini"       ;;
+    4)
+      printf "  Enter model name: "
+      read -r SCOUT_MODEL
+      if [ -z "$SCOUT_MODEL" ]; then
+        warn "No model entered. Using gemini-flash-lite."
+        SCOUT_MODEL="gemini-flash-lite"
+      fi
+      ;;
+    *) SCOUT_MODEL="gemini-flash-lite" ;;
+  esac
+
+  say ""
+
+  # --- Fleet size ---
+  say "${BOLD}2. Default fleet size${RESET}"
+  say ""
+  say "  ${BOLD}1)${RESET} quick    ${DIM}(2x scouts -- small repos, fast checks)${RESET}"
+  say "  ${BOLD}2)${RESET} pareto   ${DIM}(4x scouts -- 100% recall, best cost/quality) [default]${RESET}"
+  say "  ${BOLD}3)${RESET} funnel   ${DIM}(4x+1 verifier -- peak precision, high-stakes edits)${RESET}"
+  say ""
+  printf "  Select mode [2]: "
+  read -r mode_choice
+  mode_choice="${mode_choice:-2}"
+
+  case "$mode_choice" in
+    1) SCOUT_MODE="quick"  ;;
+    2) SCOUT_MODE="pareto" ;;
+    3) SCOUT_MODE="funnel" ;;
+    *) SCOUT_MODE="pareto" ;;
+  esac
+fi
+
+# Write config
+mkdir -p "$(dirname "$CONFIG_FILE")"
+cat > "$CONFIG_FILE" <<EOF
+{
+  "model": "${SCOUT_MODEL}",
+  "mode": "${SCOUT_MODE}",
+  "topM": 3,
+  "rrfK": 60,
+  "timeoutMs": 30000,
+  "fallbackToSequential": true
+}
+EOF
+
+ok "Config written to ${BOLD}${CONFIG_FILE}${RESET}"
+say "  ${DIM}model: ${SCOUT_MODEL}, mode: ${SCOUT_MODE}${RESET}"
+
 say ""
 say "${BOLD}${GREEN}scout-fleet is ready.${RESET}"
 say ""
 say "  ${DIM}# Invoke in any agent conversation:${RESET}"
 say "  ${BOLD}/scout-fleet${RESET}                    ${DIM}# scout the current repo${RESET}"
 say ""
-say "  ${DIM}# Or via npx skills:${RESET}"
-say "  ${BOLD}npx skills add gaia-research/skill-scout-fleet${RESET}"
+say "  ${DIM}# Reconfigure anytime:${RESET}"
+say "  ${BOLD}bash ${INSTALL_DIR}/install.sh${RESET}   ${DIM}# re-run onboarding${RESET}"
+say ""
+say "  ${DIM}# Or edit directly:${RESET}"
+say "  ${BOLD}${CONFIG_FILE}${RESET}"
 say ""
 say "  ${DIM}# Research:${RESET}"
 say "  ${BOLD}https://research.gaiaskilltree.com/research/parallel-scouting${RESET}"
