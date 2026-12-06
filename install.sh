@@ -51,6 +51,12 @@ elif [ "${#CANDIDATES[@]}" -eq 1 ]; then
   TARGET_DIR="${CANDIDATES[0]}"
   info "Detected skills directory: ${BOLD}${TARGET_DIR}${RESET}"
 else
+  if [ ! -t 0 ]; then
+    warn "Multiple skills directories found and stdin is not a terminal, so there is no way to ask where to install."
+    for c in "${CANDIDATES[@]}"; do say "  - ${c}"; done
+    warn "Re-run from an interactive shell to choose, or remove the directories you do not want. No changes made."
+    exit 1
+  fi
   say ""
   say "${BOLD}Multiple skills directories found. Where should ${SKILL_NAME} go?${RESET}"
   i=1
@@ -72,6 +78,10 @@ INSTALL_DIR="${TARGET_DIR}/${SKILL_NAME}"
 
 if [ -d "$INSTALL_DIR" ]; then
   warn "${BOLD}${INSTALL_DIR}${RESET} already exists."
+  if [ ! -t 0 ]; then
+    warn "stdin is not a terminal, so the overwrite cannot be confirmed. No changes made."
+    exit 1
+  fi
   printf "Overwrite? [y/N]: "
   read -r reply
   case "$reply" in
@@ -112,7 +122,13 @@ case "$TARGET_DIR" in
   */.hermes/*)   CONFIG_DIR="${HERMES_ROOT}"  ;;
   *)             CONFIG_DIR="."               ;;
 esac
-CONFIG_FILE="${CONFIG_DIR}/scout-fleet.json"
+# SKILL.md reads the repo-root dotfile .scout-fleet.json first (and .gitignore ignores it);
+# the per-harness home dirs use the plain name scout-fleet.json.
+if [ "$CONFIG_DIR" = "." ]; then
+  CONFIG_FILE="./.scout-fleet.json"
+else
+  CONFIG_FILE="${CONFIG_DIR}/scout-fleet.json"
+fi
 
 # Skip onboarding in non-interactive mode (piped install, CI, etc.)
 if [ ! -t 0 ]; then
@@ -191,8 +207,8 @@ say ""
 say "  ${DIM}# Invoke in any agent conversation:${RESET}"
 say "  ${BOLD}/scout-fleet${RESET}                    ${DIM}# scout the current repo${RESET}"
 say ""
-say "  ${DIM}# Reconfigure anytime:${RESET}"
-say "  ${BOLD}bash ${INSTALL_DIR}/install.sh${RESET}   ${DIM}# re-run onboarding${RESET}"
+say "  ${DIM}# Reconfigure anytime (install.sh is not copied into the skill dir; re-run the installer):${RESET}"
+say "  ${BOLD}bash <(curl -sL ${RAW}/install.sh)${RESET}"
 say ""
 say "  ${DIM}# Or edit directly:${RESET}"
 say "  ${BOLD}${CONFIG_FILE}${RESET}"
